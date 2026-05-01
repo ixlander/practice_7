@@ -16,29 +16,30 @@ The batch job reads rows from `input_data`, loads a trained model, generates pre
 - SQLAlchemy + psycopg
 - APScheduler
 
-## Project Files
+## Project Structure
 
 ```text
 practice7/
-|- docker-compose.yml
-|- src/
-|  |- weather_batch/
-|  |  |- clients/
-|  |  |  |- open_meteo.py
-|  |  |- core/
-|  |  |  |- config.py
-|  |  |  |- db.py
-|  |  |- jobs/
-|  |  |  |- scheduler.py
-|  |  |- ml/
-|  |  |  |- features.py
-|  |  |- pipelines/
-|  |  |  |- batch_predict.py
-|  |  |  |- ingest_data.py
-|  |  |  |- train_model.py
-|- requirements.txt
-|- .env.example
-|- README.md
+├── docker-compose.yml
+├── requirements.txt
+├── .env.example
+├── README.md
+└── src/
+    └── weather_batch/
+        ├── clients/
+        │   └── open_meteo.py
+        ├── core/
+        │   ├── config.py
+        │   ├── db.py
+        │   └── init_db.py
+        ├── jobs/
+        │   └── scheduler.py
+        ├── ml/
+        │   └── features.py
+        └── pipelines/
+            ├── batch_predict.py
+            ├── ingest_data.py
+            └── train_model.py
 ```
 
 ## Database Schema
@@ -107,7 +108,7 @@ Default location in `.env.example`:
 - longitude: `65.4823`
 - timezone: `Asia/Qyzylorda`
 
-Current local run used:
+Configuration used for the reported local results:
 - latitude: `51.2278`
 - longitude: `51.3865`
 - timezone: `Asia/Qyzylorda`
