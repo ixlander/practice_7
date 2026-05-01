@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS input_data (
     id SERIAL PRIMARY KEY,
     observation_time TIMESTAMP NOT NULL,
     data_source VARCHAR(16) NOT NULL,
+    location_name VARCHAR(64) NOT NULL,
     latitude DOUBLE PRECISION NOT NULL,
     longitude DOUBLE PRECISION NOT NULL,
     temperature_2m DOUBLE PRECISION NOT NULL,
@@ -39,13 +40,17 @@ CREATE TABLE IF NOT EXISTS predictions (
 CREATE_INDEXES_SQL = [
     "CREATE INDEX IF NOT EXISTS idx_input_data_observation_time ON input_data (observation_time);",
     "CREATE INDEX IF NOT EXISTS idx_input_data_source ON input_data (data_source);",
+    "CREATE INDEX IF NOT EXISTS idx_input_data_location_name ON input_data (location_name);",
     "CREATE INDEX IF NOT EXISTS idx_predictions_timestamp ON predictions (prediction_timestamp);",
 ]
 
 ALTER_INPUT_DATA_SQL = [
     "ALTER TABLE input_data ADD COLUMN IF NOT EXISTS data_source VARCHAR(16);",
+    "ALTER TABLE input_data ADD COLUMN IF NOT EXISTS location_name VARCHAR(64);",
     "UPDATE input_data SET data_source = COALESCE(data_source, 'historical') WHERE data_source IS NULL;",
+    "UPDATE input_data SET location_name = COALESCE(location_name, 'primary_location') WHERE location_name IS NULL;",
     "ALTER TABLE input_data ALTER COLUMN data_source SET NOT NULL;",
+    "ALTER TABLE input_data ALTER COLUMN location_name SET NOT NULL;",
     "ALTER TABLE input_data DROP CONSTRAINT IF EXISTS input_data_observation_time_latitude_longitude_key;",
     (
         "DO $$ BEGIN "

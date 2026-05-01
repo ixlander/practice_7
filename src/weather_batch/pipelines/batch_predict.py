@@ -15,6 +15,8 @@ SELECT_UNSCORED_ROWS_SQL = """
 SELECT
     i.id,
     i.observation_time,
+    i.latitude,
+    i.longitude,
     i.temperature_2m,
     i.relative_humidity_2m,
     i.surface_pressure,

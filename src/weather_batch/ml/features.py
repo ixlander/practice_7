@@ -3,6 +3,8 @@ from __future__ import annotations
 import pandas as pd
 
 BASE_FEATURES = [
+    "latitude",
+    "longitude",
     "temperature_2m",
     "relative_humidity_2m",
     "surface_pressure",

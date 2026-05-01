@@ -9,13 +9,14 @@ from src.weather_batch.clients.open_meteo import (
     fetch_forecast_weather,
     fetch_historical_weather,
 )
-from src.weather_batch.core.config import LATITUDE, LONGITUDE, TIMEZONE
+from src.weather_batch.core.config import LATITUDE, LOCATION_NAME, LOCATIONS, LONGITUDE, TIMEZONE
 from src.weather_batch.core.db import get_engine, init_db
 
 UPSERT_INPUT_SQL = """
 INSERT INTO input_data (
     observation_time,
     data_source,
+    location_name,
     latitude,
     longitude,
     temperature_2m,
@@ -28,6 +29,7 @@ INSERT INTO input_data (
 VALUES (
     :observation_time,
     :data_source,
+    :location_name,
     :latitude,
     :longitude,
     :temperature_2m,
@@ -39,6 +41,7 @@ VALUES (
 )
 ON CONFLICT (observation_time, latitude, longitude, data_source)
 DO UPDATE SET
+    location_name = EXCLUDED.location_name,
     temperature_2m = EXCLUDED.temperature_2m,
     relative_humidity_2m = EXCLUDED.relative_humidity_2m,
     surface_pressure = EXCLUDED.surface_pressure,
@@ -48,52 +51,93 @@ DO UPDATE SET
 """
 
 
-def ingest_records(records: list[dict], data_source: str) -> int:
+def ingest_records(records: list[dict], data_source: str, location_name: str) -> int:
     engine = get_engine()
     init_db(engine)
-    records_with_source = [{**record, "data_source": data_source} for record in records]
+    records_with_source = [
+        {**record, "data_source": data_source, "location_name": location_name}
+        for record in records
+    ]
     with engine.begin() as connection:
         connection.execute(text(UPSERT_INPUT_SQL), records_with_source)
     return len(records_with_source)
 
 
+def resolve_locations(
+    *,
+    location_name: str | None,
+    latitude: float | None,
+    longitude: float | None,
+) -> list[dict]:
+    if latitude is not None and longitude is not None:
+        return [
+            {
+                "name": location_name or "custom_location",
+                "latitude": latitude,
+                "longitude": longitude,
+            }
+        ]
+    return LOCATIONS
+
+
 def run_historical_ingestion(
     start_date: date,
     end_date: date,
-    latitude: float = LATITUDE,
-    longitude: float = LONGITUDE,
+    location_name: str | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
     timezone: str = TIMEZONE,
 ) -> int:
-    records = fetch_historical_weather(
-        start_date=start_date,
-        end_date=end_date,
+    locations = resolve_locations(
+        location_name=location_name,
         latitude=latitude,
         longitude=longitude,
-        timezone=timezone,
     )
-    inserted = ingest_records(records, data_source="historical")
-    print(
-        f"Ingested {inserted} historical hourly records "
-        f"for {latitude}, {longitude} from {start_date} to {end_date}."
-    )
-    return inserted
+    total_inserted = 0
+    for location in locations:
+        records = fetch_historical_weather(
+            start_date=start_date,
+            end_date=end_date,
+            latitude=location["latitude"],
+            longitude=location["longitude"],
+            timezone=timezone,
+        )
+        inserted = ingest_records(records, data_source="historical", location_name=location["name"])
+        total_inserted += inserted
+        print(
+            f"Ingested {inserted} historical hourly records for {location['name']} "
+            f"({location['latitude']}, {location['longitude']}) from {start_date} to {end_date}."
+        )
+    return total_inserted
 
 
 def run_forecast_ingestion(
-    latitude: float = LATITUDE,
-    longitude: float = LONGITUDE,
+    location_name: str | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
     timezone: str = TIMEZONE,
     forecast_days: int = 2,
 ) -> int:
-    records = fetch_forecast_weather(
+    locations = resolve_locations(
+        location_name=location_name,
         latitude=latitude,
         longitude=longitude,
-        timezone=timezone,
-        forecast_days=forecast_days,
     )
-    inserted = ingest_records(records, data_source="forecast")
-    print(f"Ingested {inserted} forecast hourly records for {latitude}, {longitude}.")
-    return inserted
+    total_inserted = 0
+    for location in locations:
+        records = fetch_forecast_weather(
+            latitude=location["latitude"],
+            longitude=location["longitude"],
+            timezone=timezone,
+            forecast_days=forecast_days,
+        )
+        inserted = ingest_records(records, data_source="forecast", location_name=location["name"])
+        total_inserted += inserted
+        print(
+            f"Ingested {inserted} forecast hourly records for {location['name']} "
+            f"({location['latitude']}, {location['longitude']})."
+        )
+    return total_inserted
 
 
 def _default_history_range(days: int) -> tuple[date, date]:
@@ -109,8 +153,9 @@ def main() -> None:
     parser.add_argument("--end-date", type=date.fromisoformat)
     parser.add_argument("--history-days", type=int, default=90)
     parser.add_argument("--forecast-days", type=int, default=2)
-    parser.add_argument("--latitude", type=float, default=LATITUDE)
-    parser.add_argument("--longitude", type=float, default=LONGITUDE)
+    parser.add_argument("--location-name", default=None)
+    parser.add_argument("--latitude", type=float, default=None)
+    parser.add_argument("--longitude", type=float, default=None)
     parser.add_argument("--timezone", default=TIMEZONE)
     args = parser.parse_args()
 
@@ -121,6 +166,7 @@ def main() -> None:
         run_historical_ingestion(
             start_date=start_date,
             end_date=end_date,
+            location_name=args.location_name,
             latitude=args.latitude,
             longitude=args.longitude,
             timezone=args.timezone,
@@ -128,6 +174,7 @@ def main() -> None:
         return
 
     run_forecast_ingestion(
+        location_name=args.location_name,
         latitude=args.latitude,
         longitude=args.longitude,
         timezone=args.timezone,

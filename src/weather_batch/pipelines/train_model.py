@@ -19,6 +19,9 @@ from src.weather_batch.ml.features import FEATURE_COLUMNS, build_training_frame
 SELECT_TRAINING_DATA_SQL = """
 SELECT
     observation_time,
+    location_name,
+    latitude,
+    longitude,
     temperature_2m,
     relative_humidity_2m,
     surface_pressure,
@@ -33,9 +36,9 @@ ORDER BY observation_time;
 
 TUNING_GRID = {
     "n_estimators": [200, 400],
-    "max_depth": [None, 12, 20],
-    "min_samples_leaf": [1, 3, 6],
-    "class_weight": ["balanced", "balanced_subsample", {0: 1, 1: 4}],
+    "max_depth": [12, 20],
+    "min_samples_leaf": [3, 6],
+    "class_weight": ["balanced", {0: 1, 1: 4}],
 }
 
 
@@ -181,6 +184,8 @@ def train_model(
         "total_rows": int(len(training_data)),
         "train_rows": int(len(X_train)),
         "test_rows": int(len(X_test)),
+        "location_count": int(training_data["location_name"].nunique()),
+        "locations": sorted(training_data["location_name"].unique().tolist()),
         "rain_rows": int(class_counts.get(1, 0)),
         "no_rain_rows": int(class_counts.get(0, 0)),
         "rain_ratio": round(float(class_counts.get(1, 0) / len(training_data)), 4),
