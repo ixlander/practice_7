@@ -1,0 +1,8 @@
+apscheduler==3.10.4
+joblib==1.5.2
+pandas==2.3.1
+psycopg[binary]==3.2.9
+python-dotenv==1.1.1
+requests==2.32.4
+scikit-learn==1.7.1
+SQLAlchemy==2.0.43
