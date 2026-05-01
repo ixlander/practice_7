@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="380" viewBox="0 0 860 380" role="img" aria-labelledby="title desc">
+  <title id="title">Historical Class Distribution</title>
+  <desc id="desc">Bar chart showing no_rain and rain class counts in the four-city historical training dataset.</desc>
+  <style>
+    .bg { fill: #f8fafc; }
+    .panel { fill: #ffffff; stroke: #e2e8f0; stroke-width: 1.5; }
+    .title { fill: #0f172a; font: 700 22px Arial, sans-serif; }
+    .subtitle { fill: #475569; font: 14px Arial, sans-serif; }
+    .label { fill: #334155; font: 600 14px Arial, sans-serif; }
+    .tick { fill: #64748b; font: 12px Arial, sans-serif; }
+    .value { fill: #111827; font: 700 15px Arial, sans-serif; }
+    .axis { stroke: #94a3b8; stroke-width: 1.5; }
+    .grid { stroke: #cbd5e1; stroke-width: 1; stroke-dasharray: 4 4; }
+    .bar-major { fill: #2563eb; }
+    .bar-minor { fill: #f97316; }
+  </style>
+  <rect class="bg" x="0" y="0" width="860" height="380" rx="20"/>
+  <rect class="panel" x="20" y="20" width="820" height="340" rx="18"/>
+  <text class="title" x="46" y="54">Multi-City Historical Class Distribution</text>
+  <text class="subtitle" x="46" y="78">Four-city training dataset after leakage-safe historical ingestion</text>
+  <line class="axis" x1="120" y1="302" x2="790" y2="302"/>
+  <line class="axis" x1="120" y1="92" x2="120" y2="302"/>
+  <line class="grid" x1="120" y1="250" x2="790" y2="250"/>
+  <line class="grid" x1="120" y1="198" x2="790" y2="198"/>
+  <line class="grid" x1="120" y1="146" x2="790" y2="146"/>
+  <line class="grid" x1="120" y1="94" x2="790" y2="94"/>
+  <text class="tick" x="90" y="306">0</text>
+  <text class="tick" x="64" y="254">10,000</text>
+  <text class="tick" x="64" y="202">20,000</text>
+  <text class="tick" x="64" y="150">30,000</text>
+  <text class="tick" x="64" y="98">35,000</text>
+  <rect class="bar-major" x="220" y="108" width="190" height="194" rx="12"/>
+  <rect class="bar-minor" x="525" y="286" width="190" height="16" rx="12"/>
+  <text class="label" x="281" y="330">no_rain</text>
+  <text class="label" x="599" y="330">rain</text>
+  <text class="value" x="272" y="100">32,299 rows</text>
+  <text class="value" x="587" y="278">2,741 rows</text>
+  <text class="tick" x="274" y="350">92.18%</text>
+  <text class="tick" x="595" y="350">7.82%</text>
+</svg>
