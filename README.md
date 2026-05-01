@@ -20,12 +20,7 @@ The batch job reads rows from `input_data`, loads a trained model, generates pre
 
 ```text
 practice7/
-|- batch_predict.py
 |- docker-compose.yml
-|- ingest_data.py
-|- init_db.py
-|- scheduler.py
-|- train_model.py
 |- src/
 |  |- weather_batch/
 |  |  |- clients/
@@ -45,8 +40,6 @@ practice7/
 |- .env.example
 |- README.md
 ```
-
-Root-level `*.py` files are thin launchers so commands like `python train_model.py` still work.
 
 ## Database Schema
 
@@ -123,7 +116,7 @@ docker compose up -d
 Initialize the schema:
 
 ```bash
-python init_db.py
+python -m src.weather_batch.core.init_db
 ```
 
 ## Run The Pipeline Manually
@@ -133,13 +126,13 @@ python init_db.py
 This backfills 120 days of hourly weather into `input_data`:
 
 ```bash
-python ingest_data.py --mode historical --history-days 120
+python -m src.weather_batch.pipelines.ingest_data --mode historical --history-days 120
 ```
 
 ### 2. Train the model
 
 ```bash
-python train_model.py
+python -m src.weather_batch.pipelines.train_model
 ```
 
 This saves the model to `artifacts/rain_predictor.joblib`.
@@ -147,13 +140,13 @@ This saves the model to `artifacts/rain_predictor.joblib`.
 ### 3. Load forecast data
 
 ```bash
-python ingest_data.py --mode forecast --forecast-days 2
+python -m src.weather_batch.pipelines.ingest_data --mode forecast --forecast-days 2
 ```
 
 ### 4. Run batch prediction
 
 ```bash
-python batch_predict.py
+python -m src.weather_batch.pipelines.batch_predict
 ```
 
 This script:
@@ -167,7 +160,7 @@ This script:
 Start the automatic pipeline:
 
 ```bash
-python scheduler.py
+python -m src.weather_batch.jobs.scheduler
 ```
 
 Behavior:
