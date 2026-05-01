@@ -7,7 +7,6 @@ import joblib
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, classification_report, f1_score, precision_score, recall_score
-from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sqlalchemy import text
@@ -26,7 +25,8 @@ SELECT
     cloud_cover,
     precipitation
 FROM input_data
-WHERE precipitation IS NOT NULL
+WHERE data_source = 'historical'
+  AND precipitation IS NOT NULL
 ORDER BY observation_time;
 """
 
@@ -51,9 +51,22 @@ def train_model(
     if y.nunique() < 2:
         raise ValueError("Training data contains only one target class. Increase the date range.")
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=random_state, stratify=y
-    )
+    split_index = int(len(X) * (1 - test_size))
+    if split_index <= 0 or split_index >= len(X):
+        raise ValueError("Invalid test_size for time-based split.")
+
+    X_train = X.iloc[:split_index]
+    X_test = X.iloc[split_index:]
+    y_train = y.iloc[:split_index]
+    y_test = y.iloc[split_index:]
+    train_period = training_data.iloc[:split_index]["observation_time"]
+    test_period = training_data.iloc[split_index:]["observation_time"]
+
+    if y_train.nunique() < 2 or y_test.nunique() < 2:
+        raise ValueError(
+            "Time-based split produced a train/test segment with only one target class. "
+            "Increase the historical date range or adjust the split."
+        )
 
     pipeline = Pipeline(
         steps=[
@@ -88,6 +101,12 @@ def train_model(
         "no_rain_ratio": round(float(class_counts.get(0, 0) / len(training_data)), 4),
         "observation_start": str(training_data["observation_time"].min()),
         "observation_end": str(training_data["observation_time"].max()),
+        "train_observation_start": str(train_period.min()),
+        "train_observation_end": str(train_period.max()),
+        "test_observation_start": str(test_period.min()),
+        "test_observation_end": str(test_period.max()),
+        "data_source": "historical_only",
+        "split_strategy": "time_based",
     }
     metrics_summary = {
         "accuracy": accuracy,

@@ -15,6 +15,7 @@ from src.weather_batch.core.db import get_engine, init_db
 UPSERT_INPUT_SQL = """
 INSERT INTO input_data (
     observation_time,
+    data_source,
     latitude,
     longitude,
     temperature_2m,
@@ -26,6 +27,7 @@ INSERT INTO input_data (
 )
 VALUES (
     :observation_time,
+    :data_source,
     :latitude,
     :longitude,
     :temperature_2m,
@@ -35,7 +37,7 @@ VALUES (
     :cloud_cover,
     :precipitation
 )
-ON CONFLICT (observation_time, latitude, longitude)
+ON CONFLICT (observation_time, latitude, longitude, data_source)
 DO UPDATE SET
     temperature_2m = EXCLUDED.temperature_2m,
     relative_humidity_2m = EXCLUDED.relative_humidity_2m,
@@ -46,12 +48,13 @@ DO UPDATE SET
 """
 
 
-def ingest_records(records: list[dict]) -> int:
+def ingest_records(records: list[dict], data_source: str) -> int:
     engine = get_engine()
     init_db(engine)
+    records_with_source = [{**record, "data_source": data_source} for record in records]
     with engine.begin() as connection:
-        connection.execute(text(UPSERT_INPUT_SQL), records)
-    return len(records)
+        connection.execute(text(UPSERT_INPUT_SQL), records_with_source)
+    return len(records_with_source)
 
 
 def run_historical_ingestion(
@@ -68,7 +71,7 @@ def run_historical_ingestion(
         longitude=longitude,
         timezone=timezone,
     )
-    inserted = ingest_records(records)
+    inserted = ingest_records(records, data_source="historical")
     print(
         f"Ingested {inserted} historical hourly records "
         f"for {latitude}, {longitude} from {start_date} to {end_date}."
@@ -88,7 +91,7 @@ def run_forecast_ingestion(
         timezone=timezone,
         forecast_days=forecast_days,
     )
-    inserted = ingest_records(records)
+    inserted = ingest_records(records, data_source="forecast")
     print(f"Ingested {inserted} forecast hourly records for {latitude}, {longitude}.")
     return inserted
 

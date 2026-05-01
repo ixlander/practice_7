@@ -23,7 +23,8 @@ SELECT
 FROM input_data AS i
 LEFT JOIN predictions AS p
     ON p.input_data_id = i.id
-WHERE p.input_data_id IS NULL
+WHERE i.data_source = 'forecast'
+  AND p.input_data_id IS NULL
 ORDER BY i.observation_time;
 """
 
