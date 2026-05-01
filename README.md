@@ -153,13 +153,13 @@ python -m src.weather_batch.core.init_db
 1. Load historical training data:
 
 ```bash
-python -m src.weather_batch.pipelines.ingest_data --mode historical --history-days 120
+python -m src.weather_batch.pipelines.ingest_data --mode historical --history-days 365
 ```
 
 2. Train the model:
 
 ```bash
-python -m src.weather_batch.pipelines.train_model --n-estimators 200
+python -m src.weather_batch.pipelines.train_model --n-estimators 200 --tune
 ```
 
 3. Load forecast batch data:
@@ -211,15 +211,15 @@ Hourly fields used in the pipeline:
 The current training dataset is built only from historical rows stored in PostgreSQL.
 
 Historical training dataset:
-- total rows: `2880`
-- date range: `2026-01-02 00:00:00` to `2026-05-01 23:00:00`
-- train split: `2304`
-- test split: `576`
+- total rows: `8760`
+- date range: `2025-05-02 00:00:00` to `2026-05-01 23:00:00`
+- train split: `7008`
+- test split: `1752`
 - split strategy: `time_based`
 
 Historical target distribution:
-- `rain`: `356` rows (`12.36%`)
-- `no_rain`: `2524` rows (`87.64%`)
+- `rain`: `1023` rows (`11.68%`)
+- `no_rain`: `7737` rows (`88.32%`)
 
 This is a clearly imbalanced classification problem, so accuracy alone is not enough.
 
@@ -229,20 +229,25 @@ Commands executed on a clean database:
 
 ```bash
 python -m src.weather_batch.core.init_db
-python -m src.weather_batch.pipelines.ingest_data --mode historical --history-days 120
-python -m src.weather_batch.pipelines.train_model --n-estimators 200
+python -m src.weather_batch.pipelines.ingest_data --mode historical --history-days 365
+python -m src.weather_batch.pipelines.train_model --n-estimators 200 --tune
 python -m src.weather_batch.pipelines.ingest_data --mode forecast --forecast-days 3
 python -m src.weather_batch.pipelines.batch_predict
 ```
 
 Observed results:
-- historical ingestion inserted `2880` rows
+- historical ingestion processed `8760` rows
 - training saved `artifacts/rain_predictor.joblib`
+- hyperparameter tuning selected:
+  - `n_estimators = 200`
+  - `max_depth = 20`
+  - `min_samples_leaf = 6`
+  - `class_weight = balanced`
 - forecast ingestion inserted `72` rows
 - batch prediction stored `72` predictions
 
 Database state after the run:
-- `historical` rows in `input_data`: `2880`
+- `historical` rows in `input_data`: `8760`
 - `forecast` rows in `input_data`: `72`
 - total rows in `predictions`: `72`
 
@@ -261,24 +266,24 @@ Metrics from the latest time-based evaluation:
 
 | Metric | Value |
 |---|---:|
-| Accuracy | 0.8646 |
-| Precision | 0.4286 |
-| Recall | 0.0390 |
-| F1 | 0.0714 |
-| Weighted F1 | 0.8126 |
-| Macro F1 | 0.4992 |
+| Accuracy | 0.8562 |
+| Precision | 0.3938 |
+| Recall | 0.4363 |
+| F1 | 0.4140 |
+| Weighted F1 | 0.8593 |
+| Macro F1 | 0.6660 |
 
 Per-class test performance:
 
 | Class | Precision | Recall | F1 | Support |
 |---|---:|---:|---:|---:|
-| `no_rain` | 0.8699 | 0.9920 | 0.9270 | 499 |
-| `rain` | 0.4286 | 0.0390 | 0.0714 | 77 |
+| `no_rain` | 0.9246 | 0.9115 | 0.9180 | 1548 |
+| `rain` | 0.3938 | 0.4363 | 0.4140 | 204 |
 
 Interpretation:
-- the leakage fix made evaluation stricter and more realistic
-- the model performs well on the majority `no_rain` class
-- recall for `rain` is currently poor, which reflects the class imbalance and the harder time-based split
+- the larger historical window plus tuning improved the minority-class behavior substantially
+- accuracy dropped slightly compared with the most conservative model, but `rain` recall and `rain` F1 improved a lot
+- the dataset is still strongly imbalanced, so the model remains much stronger on `no_rain` than on `rain`
 
 ## Useful Commands
 

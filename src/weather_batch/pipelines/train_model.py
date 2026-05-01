@@ -7,6 +7,7 @@ import joblib
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, classification_report, f1_score, precision_score, recall_score
+from sklearn.model_selection import ParameterGrid, TimeSeriesSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sqlalchemy import text
@@ -30,12 +31,95 @@ WHERE data_source = 'historical'
 ORDER BY observation_time;
 """
 
+TUNING_GRID = {
+    "n_estimators": [200, 400],
+    "max_depth": [None, 12, 20],
+    "min_samples_leaf": [1, 3, 6],
+    "class_weight": ["balanced", "balanced_subsample", {0: 1, 1: 4}],
+}
+
+
+def build_pipeline(
+    *,
+    random_state: int,
+    n_estimators: int,
+    max_depth: int | None = None,
+    min_samples_leaf: int = 1,
+    class_weight: str | dict[int, int] = "balanced",
+) -> Pipeline:
+    return Pipeline(
+        steps=[
+            ("scaler", StandardScaler()),
+            (
+                "classifier",
+                RandomForestClassifier(
+                    n_estimators=n_estimators,
+                    max_depth=max_depth,
+                    min_samples_leaf=min_samples_leaf,
+                    random_state=random_state,
+                    class_weight=class_weight,
+                    n_jobs=-1,
+                ),
+            ),
+        ]
+    )
+
+
+def tune_hyperparameters(
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    *,
+    random_state: int,
+) -> tuple[dict, list[dict]]:
+    time_splits = min(4, max(2, len(X_train) // 500))
+    splitter = TimeSeriesSplit(n_splits=time_splits)
+    tuning_results: list[dict] = []
+    best_params: dict | None = None
+    best_score = -1.0
+
+    for params in ParameterGrid(TUNING_GRID):
+        fold_scores: list[float] = []
+        for train_idx, valid_idx in splitter.split(X_train):
+            X_fold_train = X_train.iloc[train_idx]
+            X_fold_valid = X_train.iloc[valid_idx]
+            y_fold_train = y_train.iloc[train_idx]
+            y_fold_valid = y_train.iloc[valid_idx]
+
+            if y_fold_train.nunique() < 2 or y_fold_valid.nunique() < 2:
+                continue
+
+            pipeline = build_pipeline(random_state=random_state, **params)
+            pipeline.fit(X_fold_train, y_fold_train)
+            valid_predictions = pipeline.predict(X_fold_valid)
+            fold_scores.append(f1_score(y_fold_valid, valid_predictions, zero_division=0))
+
+        if not fold_scores:
+            continue
+
+        mean_score = float(sum(fold_scores) / len(fold_scores))
+        result = {
+            "params": params,
+            "mean_cv_f1": round(mean_score, 4),
+            "fold_scores": [round(score, 4) for score in fold_scores],
+        }
+        tuning_results.append(result)
+
+        if mean_score > best_score:
+            best_score = mean_score
+            best_params = params
+
+    if best_params is None:
+        raise ValueError("Hyperparameter tuning could not find a valid time-series split.")
+
+    return best_params, tuning_results
+
 
 def train_model(
     model_path: str = MODEL_PATH,
     test_size: float = 0.2,
     random_state: int = 42,
     n_estimators: int = 200,
+    tune: bool = False,
 ) -> str:
     engine = get_engine()
     init_db(engine)
@@ -68,19 +152,21 @@ def train_model(
             "Increase the historical date range or adjust the split."
         )
 
-    pipeline = Pipeline(
-        steps=[
-            ("scaler", StandardScaler()),
-            (
-                "classifier",
-                RandomForestClassifier(
-                    n_estimators=n_estimators,
-                    random_state=random_state,
-                    class_weight="balanced",
-                ),
-            ),
-        ]
-    )
+    best_params = {
+        "n_estimators": n_estimators,
+        "max_depth": None,
+        "min_samples_leaf": 1,
+        "class_weight": "balanced",
+    }
+    tuning_results: list[dict] = []
+    if tune:
+        best_params, tuning_results = tune_hyperparameters(
+            X_train,
+            y_train,
+            random_state=random_state,
+        )
+
+    pipeline = build_pipeline(random_state=random_state, **best_params)
     pipeline.fit(X_train, y_train)
 
     predictions = pipeline.predict(X_test)
@@ -113,6 +199,8 @@ def train_model(
         "precision": precision,
         "recall": recall,
         "f1": f1,
+        "weighted_f1": f1_score(y_test, predictions, average="weighted", zero_division=0),
+        "macro_f1": f1_score(y_test, predictions, average="macro", zero_division=0),
     }
 
     ensure_artifact_dir()
@@ -123,6 +211,8 @@ def train_model(
         "target_definition": "precipitation > 0",
         "dataset_summary": dataset_summary,
         "metrics_summary": metrics_summary,
+        "best_params": best_params,
+        "tuned": tune,
     }
     joblib.dump(artifact, model_path)
 
@@ -132,6 +222,9 @@ def train_model(
             {
                 "dataset_summary": dataset_summary,
                 "metrics_summary": metrics_summary,
+                "best_params": best_params,
+                "tuned": tune,
+                "tuning_results": tuning_results,
                 "classification_report": report,
             },
             metrics_file,
@@ -153,6 +246,7 @@ def main() -> None:
     parser.add_argument("--test-size", type=float, default=0.2)
     parser.add_argument("--random-state", type=int, default=42)
     parser.add_argument("--n-estimators", type=int, default=200)
+    parser.add_argument("--tune", action="store_true")
     args = parser.parse_args()
 
     train_model(
@@ -160,6 +254,7 @@ def main() -> None:
         test_size=args.test_size,
         random_state=args.random_state,
         n_estimators=args.n_estimators,
+        tune=args.tune,
     )
 
 
