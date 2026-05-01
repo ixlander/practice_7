@@ -4,7 +4,7 @@ from datetime import date
 
 import requests
 
-from config import LATITUDE, LONGITUDE, TIMEZONE
+from src.weather_batch.core.config import LATITUDE, LONGITUDE, TIMEZONE
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"

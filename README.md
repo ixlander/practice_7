@@ -21,19 +21,32 @@ The batch job reads rows from `input_data`, loads a trained model, generates pre
 ```text
 practice7/
 |- batch_predict.py
-|- config.py
-|- db.py
 |- docker-compose.yml
 |- ingest_data.py
 |- init_db.py
-|- model_utils.py
 |- scheduler.py
 |- train_model.py
-|- weather_api.py
+|- src/
+|  |- weather_batch/
+|  |  |- clients/
+|  |  |  |- open_meteo.py
+|  |  |- core/
+|  |  |  |- config.py
+|  |  |  |- db.py
+|  |  |- jobs/
+|  |  |  |- scheduler.py
+|  |  |- ml/
+|  |  |  |- features.py
+|  |  |- pipelines/
+|  |  |  |- batch_predict.py
+|  |  |  |- ingest_data.py
+|  |  |  |- train_model.py
 |- requirements.txt
 |- .env.example
 |- README.md
 ```
+
+Root-level `*.py` files are thin launchers so commands like `python train_model.py` still work.
 
 ## Database Schema
 

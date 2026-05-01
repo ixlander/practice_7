@@ -1,4 +1,4 @@
-from db import get_engine, init_db
+from src.weather_batch.core.db import get_engine, init_db
 
 
 def main() -> None:

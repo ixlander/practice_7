@@ -5,8 +5,7 @@ from pathlib import Path
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
-from config import DATABASE_URL, MODEL_PATH
-
+from src.weather_batch.core.config import DATABASE_URL, MODEL_PATH
 
 CREATE_INPUT_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS input_data (
