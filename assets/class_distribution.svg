@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="360" viewBox="0 0 820 360" role="img" aria-labelledby="title desc">
+  <title id="title">Historical Class Distribution</title>
+  <desc id="desc">Bar chart showing no_rain and rain class counts in the historical training dataset.</desc>
+  <style>
+    .bg { fill: #f7f4ea; }
+    .title { fill: #1f2937; font: 700 22px Arial, sans-serif; }
+    .label { fill: #334155; font: 600 14px Arial, sans-serif; }
+    .tick { fill: #475569; font: 12px Arial, sans-serif; }
+    .value { fill: #111827; font: 700 14px Arial, sans-serif; }
+    .axis { stroke: #64748b; stroke-width: 1.5; }
+    .grid { stroke: #cbd5e1; stroke-width: 1; stroke-dasharray: 4 4; }
+    .bar-major { fill: #1d4ed8; }
+    .bar-minor { fill: #f97316; }
+  </style>
+  <rect class="bg" x="0" y="0" width="820" height="360" rx="18"/>
+  <text class="title" x="40" y="42">Historical Training Class Distribution</text>
+  <line class="axis" x1="110" y1="290" x2="760" y2="290"/>
+  <line class="axis" x1="110" y1="70" x2="110" y2="290"/>
+  <line class="grid" x1="110" y1="230" x2="760" y2="230"/>
+  <line class="grid" x1="110" y1="170" x2="760" y2="170"/>
+  <line class="grid" x1="110" y1="110" x2="760" y2="110"/>
+  <text class="tick" x="72" y="294">0</text>
+  <text class="tick" x="56" y="234">2,000</text>
+  <text class="tick" x="56" y="174">4,000</text>
+  <text class="tick" x="56" y="114">6,000</text>
+  <rect class="bar-major" x="210" y="77" width="180" height="213" rx="10"/>
+  <rect class="bar-minor" x="500" y="262" width="180" height="28" rx="10"/>
+  <text class="label" x="258" y="316">no_rain</text>
+  <text class="label" x="565" y="316">rain</text>
+  <text class="value" x="267" y="68">7,737</text>
+  <text class="value" x="565" y="254">1,023</text>
+  <text class="tick" x="235" y="338">88.32%</text>
+  <text class="tick" x="537" y="338">11.68%</text>
+</svg>

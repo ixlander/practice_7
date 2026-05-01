@@ -12,6 +12,21 @@ The pipeline is intentionally split into two data flows:
 
 This separation avoids mixing forecast data into retraining and removes the main data leakage issue from the earlier version.
 
+## Pipeline Diagram
+
+```mermaid
+flowchart LR
+    A[Open-Meteo Historical API] --> B[input_data historical rows]
+    C[Open-Meteo Forecast API] --> D[input_data forecast rows]
+    B --> E[train_model]
+    E --> F[rain_predictor.joblib]
+    D --> G[batch_predict]
+    F --> G
+    G --> H[predictions]
+    I[scheduler] --> C
+    I --> G
+```
+
 ## Stack
 
 - Python 3.12
@@ -24,26 +39,26 @@ This separation avoids mixing forecast data into retraining and removes the main
 
 ```text
 practice7/
-|-- docker-compose.yml
-|-- requirements.txt
-|-- .env.example
-|-- README.md
-`-- src/
-    `-- weather_batch/
-        |-- clients/
-        |   `-- open_meteo.py
-        |-- core/
-        |   |-- config.py
-        |   |-- db.py
-        |   `-- init_db.py
-        |-- jobs/
-        |   `-- scheduler.py
-        |-- ml/
-        |   `-- features.py
-        `-- pipelines/
-            |-- batch_predict.py
-            |-- ingest_data.py
-            `-- train_model.py
+├── src/
+│   └── weather_batch/
+│       ├── clients/
+│       │   └── open_meteo.py
+│       ├── core/
+│       │   ├── config.py
+│       │   ├── db.py
+│       │   └── init_db.py
+│       ├── jobs/
+│       │   └── scheduler.py
+│       ├── ml/
+│       │   └── features.py
+│       └── pipelines/
+│           ├── batch_predict.py
+│           ├── ingest_data.py
+│           └── train_model.py
+├── docker-compose.yml
+├── requirements.txt
+├── .env.example
+└── README.md
 ```
 
 ## Database Schema
@@ -223,6 +238,8 @@ Historical target distribution:
 
 This is a clearly imbalanced classification problem, so accuracy alone is not enough.
 
+![Historical class distribution](assets/class_distribution.svg)
+
 ## Latest Run Results
 
 Commands executed on a clean database:
@@ -284,6 +301,8 @@ Interpretation:
 - the larger historical window plus tuning improved the minority-class behavior substantially
 - accuracy dropped slightly compared with the most conservative model, but `rain` recall and `rain` F1 improved a lot
 - the dataset is still strongly imbalanced, so the model remains much stronger on `no_rain` than on `rain`
+
+![Latest model metrics](assets/model_metrics.svg)
 
 ## Useful Commands
 
