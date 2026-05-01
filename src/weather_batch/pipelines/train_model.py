@@ -6,7 +6,7 @@ import json
 import joblib
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, classification_report
+from sklearn.metrics import accuracy_score, classification_report, f1_score, precision_score, recall_score
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -72,7 +72,29 @@ def train_model(
 
     predictions = pipeline.predict(X_test)
     accuracy = accuracy_score(y_test, predictions)
+    precision = precision_score(y_test, predictions, zero_division=0)
+    recall = recall_score(y_test, predictions, zero_division=0)
+    f1 = f1_score(y_test, predictions, zero_division=0)
     report = classification_report(y_test, predictions, output_dict=True, zero_division=0)
+
+    class_counts = y.value_counts().sort_index().to_dict()
+    dataset_summary = {
+        "total_rows": int(len(training_data)),
+        "train_rows": int(len(X_train)),
+        "test_rows": int(len(X_test)),
+        "rain_rows": int(class_counts.get(1, 0)),
+        "no_rain_rows": int(class_counts.get(0, 0)),
+        "rain_ratio": round(float(class_counts.get(1, 0) / len(training_data)), 4),
+        "no_rain_ratio": round(float(class_counts.get(0, 0) / len(training_data)), 4),
+        "observation_start": str(training_data["observation_time"].min()),
+        "observation_end": str(training_data["observation_time"].max()),
+    }
+    metrics_summary = {
+        "accuracy": accuracy,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+    }
 
     ensure_artifact_dir()
     artifact = {
@@ -80,15 +102,29 @@ def train_model(
         "feature_columns": FEATURE_COLUMNS,
         "model_name": "RandomForestClassifier",
         "target_definition": "precipitation > 0",
+        "dataset_summary": dataset_summary,
+        "metrics_summary": metrics_summary,
     }
     joblib.dump(artifact, model_path)
 
     metrics_path = model_path.replace(".joblib", "_metrics.json")
     with open(metrics_path, "w", encoding="utf-8") as metrics_file:
-        json.dump({"accuracy": accuracy, "classification_report": report}, metrics_file, indent=2)
+        json.dump(
+            {
+                "dataset_summary": dataset_summary,
+                "metrics_summary": metrics_summary,
+                "classification_report": report,
+            },
+            metrics_file,
+            indent=2,
+        )
 
     print(f"Model saved to {model_path}")
-    print(f"Accuracy: {accuracy:.4f}")
+    print(
+        "Metrics: "
+        f"accuracy={accuracy:.4f}, precision={precision:.4f}, "
+        f"recall={recall:.4f}, f1={f1:.4f}"
+    )
     return model_path
 
 

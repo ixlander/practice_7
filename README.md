@@ -107,6 +107,11 @@ Default location in `.env.example`:
 - longitude: `65.4823`
 - timezone: `Asia/Qyzylorda`
 
+Current local run used:
+- latitude: `51.2278`
+- longitude: `51.3865`
+- timezone: `Asia/Qyzylorda`
+
 Start PostgreSQL:
 
 ```bash
@@ -175,21 +180,6 @@ Default schedule:
 every 5 minutes
 ```
 
-## Verification
-
-Validated locally on May 2, 2026 with:
-- PostgreSQL started through Docker Compose
-- historical ingestion succeeded
-- model training succeeded
-- forecast ingestion succeeded
-- batch prediction inserted predictions into PostgreSQL
-- rerunning batch prediction inserted `0` new rows when everything was already scored
-
-Observed local run:
-- `input_data`: `2928` rows
-- `predictions`: `2928` rows
-- training accuracy: `0.9062`
-
 ## Useful Commands
 
 Check running containers:
@@ -215,3 +205,79 @@ docker compose down -v
 Open-Meteo documentation used for the current API shape:
 - Historical Weather API: https://open-meteo.com/en/docs/historical-weather-api
 - Forecast API docs: https://open-meteo.com/en/docs
+
+The pipeline uses hourly weather fields from Open-Meteo:
+- `temperature_2m`
+- `relative_humidity_2m`
+- `surface_pressure`
+- `wind_speed_10m`
+- `cloud_cover`
+- `precipitation`
+
+## Dataset Summary
+
+The model is trained from rows stored in PostgreSQL, not directly from the API. At training time, the dataset was built from `input_data` and covered:
+
+- `5832` hourly rows
+- date range: `2025-09-04 00:00:00` to `2026-05-04 23:00:00`
+- training split: `4665` rows
+- test split: `1167` rows
+
+Derived target distribution:
+- `rain`: `776` rows (`13.31%`)
+- `no_rain`: `5056` rows (`86.69%`)
+
+This is a clearly imbalanced binary classification problem, so accuracy alone is not enough. The README therefore reports precision, recall, and F1 in addition to accuracy.
+
+## Latest Run Results
+
+Commands executed locally against the current PostgreSQL database:
+
+```bash
+python -m src.weather_batch.core.init_db
+python -m src.weather_batch.pipelines.ingest_data --mode historical --history-days 120
+python -m src.weather_batch.pipelines.train_model --n-estimators 200
+python -m src.weather_batch.pipelines.ingest_data --mode forecast --forecast-days 3
+python -m src.weather_batch.pipelines.batch_predict
+```
+
+Observed command results:
+- schema initialization succeeded
+- historical ingestion processed `2880` rows for `2026-01-02` to `2026-05-01`
+- training succeeded and saved `artifacts/rain_predictor.joblib`
+- forecast ingestion processed `72` rows
+- batch prediction stored `24` new predictions
+
+Database state after the run:
+- `input_data`: `5832` rows
+- `predictions`: `5832` rows
+- prediction time range: `2026-05-01 20:32:58.235458` to `2026-05-01 20:58:18.064894`
+
+Prediction label distribution in `predictions`:
+- `no_rain`: `5126`
+- `rain`: `706`
+
+## Model Metrics
+
+Metrics from the latest training run:
+
+| Metric | Value |
+|---|---:|
+| Accuracy | 0.9203 |
+| Precision | 0.8444 |
+| Recall | 0.4903 |
+| F1 | 0.6204 |
+| Weighted F1 | 0.9110 |
+| Macro F1 | 0.7879 |
+
+Per-class test performance:
+
+| Class | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| `no_rain` | 0.9266 | 0.9862 | 0.9555 | 1012 |
+| `rain` | 0.8444 | 0.4903 | 0.6204 | 155 |
+
+Interpretation:
+- the model is strong on the majority `no_rain` class
+- precision for `rain` is decent, but recall is much lower
+- this is expected given the class imbalance and means the model misses part of the rainy hours
